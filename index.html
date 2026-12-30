@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company search</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f7;--card:#fff;--ink:#14213d;--soft:#566078;--line:#d5dae5;--mark:#1f5fbf;--ok:#17703f;--warn:#8a5a00;--bad:#a8323a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1626;--card:#18223a;--ink:#e8ecf5;--soft:#a3adc4;--line:#2d3852;--mark:#8ab4ff;--ok:#6fd39a;--warn:#e8bd62;--bad:#ff9aa0}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:40px 16px}
+h1{margin:0;font:600 2.4rem Georgia,serif}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button{cursor:pointer}
+button:hover{border-color:var(--mark)}
+#q{box-sizing:border-box;width:100%;font-size:1.2rem;padding:15px 16px;border:2px solid var(--mark);margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.try button{font-size:.85rem;padding:4px 12px;border-radius:99px}
+ul{list-style:none;padding:0;margin:0}
+li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:10px 0}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:start}
+h2{margin:0;font:600 1.15rem Georgia,serif}
+.badge{font-size:.8rem;border:1px solid;border-radius:99px;padding:1px 10px;white-space:nowrap}
+.Active{color:var(--ok)}.Strike{color:var(--bad)}.Under{color:var(--warn)}.Amalgamated{color:var(--soft)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 0}
+dt{color:var(--soft);font-size:.8rem}
+dd{margin:0;overflow-wrap:anywhere}
+p{margin:4px 0}
+.soft{color:var(--soft);font-size:.9rem}
+.why,#read{color:var(--mark);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Company search</h1>
+<input id="q" type="search" placeholder="Name, old name or company number" aria-label="Search companies" autofocus>
+<div class="row try"><span class="soft">Try</span>
+  <button>active companies in Gujarat</button><button>everline foods</button><button>sahyadri helthcare</button>
+</div>
+<div class="row">
+  <select id="state" aria-label="State"><option value="">All states</option></select>
+  <select id="status" aria-label="Status"><option value="">All statuses</option></select>
+  <button id="clear">Clear all</button>
+</div>
+<p id="read"></p>
+<p id="count" class="soft" role="status">Loading companies…</p>
+<ul id="list"></ul>
+<div id="empty"></div>
+<button id="more" hidden>Show more</button>
+</main>
+<script src="search.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+let companies = [], limit = 20;
+
+const card = ({ company: c, why }) => `<li>
+  <div class="top"><h2>${esc(c.name)}</h2><span class="badge ${c.status.split(" ")[0]}">${esc(c.status)}</span></div>
+  ${c.old_name ? `<p class="soft">Formerly ${esc(c.old_name)}</p>` : ""}
+  ${why ? `<p class="why">${why}</p>` : ""}
+  <dl>
+    <div><dt>State</dt><dd>${esc(c.state)}</dd></div>
+    <div><dt>Incorporated</dt><dd>${new Date(c.incorporated).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</dd></div>
+    <div><dt>Paid-up capital</dt><dd>₹${Number(c.paid_up_capital_inr).toLocaleString("en-IN")}</dd></div>
+    <div><dt>Company number</dt><dd>${esc(c.company_number)}</dd></div>
+  </dl></li>`;
+
+function render() {
+  const typed = $("q").value;
+  const read = understand(typed, [...new Set(companies.map(c => c.state))]);
+  const query = read.text;
+  const filters = { state: $("state").value || read.state, status: $("status").value || read.status };
+  const found = [$("state").value ? "" : read.state, $("status").value ? "" : read.status].filter(Boolean);
+  $("read").textContent = found.length ? `Filtering by ${found.join(" and ")}, from what you typed.` : "";
+  const results = search(companies, query, filters);
+  $("list").innerHTML = results.slice(0, limit).map(card).join("");
+  $("more").hidden = results.length <= limit;
+  $("count").textContent = results.length === 1 ? "1 company" : `${results.length} companies`;
+  $("empty").innerHTML = "";
+  if (results.length) return;
+
+  const unfiltered = search(companies, query).length;
+  $("empty").innerHTML = unfiltered
+    ? `<p>No match with these filters, but ${unfiltered} without them.</p><button id="drop">Remove filters</button>`
+    : `<p>No company matches “${esc(query)}”.</p><p class="soft">Try one distinctive word from the name, an older name, or the company number.</p>`;
+  if (unfiltered) $("drop").onclick = () => { $("state").value = $("status").value = ""; $("q").value = query; render(); };
+}
+
+const changed = () => { limit = 20; render(); };
+for (const b of document.querySelectorAll(".try button"))
+  b.onclick = () => { $("q").value = b.textContent; $("state").value = $("status").value = ""; changed(); };
+$("q").oninput = $("state").onchange = $("status").onchange = changed;
+$("clear").onclick = () => { $("q").value = $("state").value = $("status").value = ""; changed(); };
+$("more").onclick = () => { limit += 20; render(); };
+
+fetch("companies.csv")
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(text => {
+    companies = parseCSV(text);
+    for (const key of ["state", "status"])
+      for (const v of [...new Set(companies.map(c => c[key]))].sort()) $(key).add(new Option(v, v));
+    render();
+  })
+  .catch(() => $("count").textContent = "Couldn’t load the company list. Reload the page to try again.");
+</script>
+</body>
+</html>
