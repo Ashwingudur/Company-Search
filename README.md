@@ -9,3 +9,5 @@ find the right company, even if you don't know its exact registered name.
 - **Simple setup:** 600 made-up companies, searched in the browser with no backend or AI model.
 
 Live Page Link : https://ashwingudur.github.io/Company-Search/
+Preview
+<img width="1895" height="976" alt="image" src="https://github.com/user-attachments/assets/7997d7bf-e9e3-4e24-b321-8364fd6dce83" />
